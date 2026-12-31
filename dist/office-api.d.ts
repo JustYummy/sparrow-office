@@ -49,6 +49,30 @@ type Operation = {
     op: "text";
     text: string;
 };
+export declare function inEditor(kind: Selection["kind"], action: Operation, expected?: string): {
+    kind: "excel";
+    sheet: any;
+    address: any;
+    values: string[][];
+    formulas: string[][];
+    style: StyleState | undefined;
+} | {
+    slide?: any;
+    shapeId?: string | undefined;
+    kind: "word" | "powerpoint";
+    text: string;
+    style: {
+        bold: any;
+        italic: any;
+        fontSize: any;
+    };
+    start: any;
+    end: any;
+    sheet?: undefined;
+    address?: undefined;
+    values?: undefined;
+    formulas?: undefined;
+} | Promise<null>;
 declare class Selected<S extends Selection> {
     private readonly wc;
     readonly kind: S["kind"];

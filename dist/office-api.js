@@ -1,6 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ExcelAPI = exports.PowerPointAPI = exports.WordAPI = void 0;
+exports.inEditor = inEditor;
 const document_1 = require("./document");
 const node_crypto_1 = require("node:crypto");
 // Serialized as a fixed function in the isolated document window. Only JSON

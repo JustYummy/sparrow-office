@@ -2,3 +2,6 @@ node_modules/
 sidecar/target/
 *.tgz
 .DS_Store
+
+*.tgz.json
+/.font-cache/

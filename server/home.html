@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>Sparrow Office</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #f5f6f8;
+        color: #25272a;
+        font: 14px system-ui;
+        display: flex;
+        height: 100vh;
+        flex-direction: column;
+      }
+      header,
+      footer {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        background: white;
+        padding: 10px 18px;
+      }
+      header span {
+        margin-right: auto;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      button {
+        border: 0;
+        background: #202124;
+        color: white;
+        border-radius: 8px;
+        padding: 8px 16px;
+        cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.45;
+      }
+      iframe {
+        flex: 1;
+        width: 100%;
+        border: 0;
+      }
+      section {
+        margin: auto;
+        text-align: center;
+      }
+      footer {
+        font-size: 12px;
+        color: #64676a;
+        flex-wrap: wrap;
+      }
+      a {
+        color: inherit;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <strong>Sparrow Office</strong><span id="status">本机文档服务</span
+      ><button id="pick">打开文档</button
+      ><button id="save" disabled>保存副本</button>
+    </header>
+    <input
+      type="file"
+      hidden
+      id="file"
+      accept=".docx,.xlsx,.pptx,.pdf,.md,.markdown"
+    />
+    <section>
+      <h2>选择本机文档开始编辑</h2>
+      <p>支持 Word、Excel、PowerPoint、PDF 和 Markdown，最大 32 MB。</p>
+      <p>仅打开可信文件。保存时下载副本，不覆盖原文件。</p>
+    </section>
+    <footer>
+      基于 Euro-Office Lite、Euro-Office 和 ONLYOFFICE · Ascensio System SIA
+      <details>
+        <summary>许可与源码</summary>
+        <p>AGPL-3.0-only · 修改说明见 NOTICE.md</p>
+        <p>https://github.com/JustYummy/sparrow-office</p>
+        <a href="/LICENSE" download>LICENSE</a> ·
+        <a href="/NOTICE.md" download>NOTICE</a> ·
+        <a href="/NOTICE-upstream.md" download>上游声明</a>
+      </details>
+    </footer>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const embedded =
+        parent !== window &&
+        new URLSearchParams(location.search).has("desktop");
+      if (embedded) {
+        document.querySelector("header").style.display = "none";
+        document.querySelector("footer").style.display = "none";
+        $("pick").hidden = true;
+        document.querySelector("section").hidden = true;
+        document.querySelector("header strong").hidden = true;
+        $("status").textContent = "正在读取所选文档…";
+      }
+      const token = location.hash.slice(1);
+      let onModelReady;
+      let current,
+        frame,
+        dirty = false,
+        saving = false;
+      const message = (window.officeMessage = (text) =>
+        ($("status").textContent = String(text)));
+      async function request(path, body, id = current?.id) {
+        const res = await fetch(path + (id ? "?id=" + id : ""), {
+          method: "POST",
+          keepalive: path === "/close",
+          headers: { Authorization: "Bearer " + token },
+          body,
+        });
+        if (!res.ok) throw Error("处理失败，请检查文件格式、大小及服务状态");
+        return res.json();
+      }
+      function download(blob) {
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = current.name;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+        message("已请求下载副本 · " + current.name);
+      }
+      window.officeInvoke = async (id, cmd, args = {}) => {
+        if (!current || id !== current.id) throw Error("会话已失效");
+        switch (cmd) {
+          case "current_document":
+            return { name: current.name, token: "session" };
+          case "get_system_fonts":
+            return request("/fonts");
+          case "fonts_status":
+            return "ready";
+          case "bundled_fonts_dir":
+            return "fonts";
+          case "print_markdown":
+            frame.contentWindow.print();
+            return;
+          case "print_document":
+          case "print_with_system_dialog":
+          case "print_to_printer":
+            return request("/command", JSON.stringify({ cmd, args }));
+          case "ready":
+            onModelReady?.();
+            message(current.name);
+            return;
+          case "set_document_modified":
+            dirty = args.modified;
+            window.notifyDocument?.({ dirty: !!dirty });
+            return;
+          case "set_save_pending":
+            saving = args.pending;
+            window.notifyDocument?.({ saving: !!saving });
+            return;
+          case "save_changes":
+            return "no-session";
+          case "save_markdown":
+            download(new Blob([args.text]));
+            return "ok";
+          case "save_file":
+          case "save_pdf": {
+            const data = await request(
+              "/command",
+              JSON.stringify({ cmd, args }),
+            );
+            if (current.id !== id) throw Error("文档已切换");
+            download(
+              new Blob([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))]),
+            );
+            return "ok";
+          }
+          case "open_file":
+          case "write_editor_bin":
+          case "open_pdf":
+            return request("/command", JSON.stringify({ cmd, args }));
+          case "message":
+            message(args);
+            return;
+          case "recovery_candidates":
+          case "list_user_dictionaries":
+          case "list_recent_files":
+          case "recovery_list":
+            return [];
+          default:
+            if (/^(save|write|export|create|convert|print|pick)/.test(cmd))
+              throw Error("请使用顶部的打开文档或保存副本");
+            return null;
+        }
+      };
+      $("pick").onclick = () => $("file").click();
+      $("file").onchange = (e) => {
+        const file = e.target.files[0];
+        e.target.value = "";
+        if (file) return loadDocument(file);
+      };
+      async function loadDocument(file) {
+        if (
+          !file ||
+          saving ||
+          (dirty && !confirm("切换文档将丢弃未保存的修改，继续吗？"))
+        )
+          return;
+        if (file.size > 32 * 1024 * 1024) return message("文件超过 32 MB");
+        $("pick").disabled = true;
+        $("save").disabled = true;
+        message("正在打开…");
+        if (frame) frame.inert = true;
+        try {
+          const next = await request(
+            "/open?name=" + encodeURIComponent(file.name),
+            file,
+            null,
+          );
+          if (current) request("/close").catch(() => {});
+          current = next;
+          dirty = false;
+          frame?.remove();
+          frame = document.createElement("iframe");
+          frame.title = "文档编辑器";
+          const loaded = new Promise((resolve, reject) => {
+            frame.onload = async () => {
+              try {
+                const w = frame.contentWindow;
+                if (next.md) {
+                  await w.loadMarkdown(file.name, await file.text());
+                  if (embedded) window.bindEditor(w, true);
+                } else {
+                  const ready = new Promise((done) => {
+                    onModelReady = done;
+                  });
+                  await w._eoOpenWithEditor(
+                    { name: file.name, token: "session" },
+                    w._eoOpenPhases.begin(),
+                  );
+                  if (embedded) {
+                    let timeout;
+                    try {
+                      await Promise.race([
+                        ready,
+                        new Promise((_, fail) => {
+                          timeout = setTimeout(
+                            () => fail(Error("编辑器加载超时")),
+                            60000,
+                          );
+                        }),
+                      ]);
+                      window.bindEditor(w, false);
+                    } finally {
+                      clearTimeout(timeout);
+                      onModelReady = undefined;
+                    }
+                  }
+                }
+                message(file.name);
+                $("save").disabled = false;
+                resolve();
+              } catch (err) {
+                reject(err);
+              }
+            };
+          });
+          frame.src =
+            (next.md ? "/markdown/sparrow.html" : "/index.html") +
+            "#" +
+            next.id;
+          document.querySelector("section").hidden = true;
+          document.querySelector("footer").before(frame);
+          await loaded;
+        } catch (err) {
+          message(err.message);
+          if (embedded) throw err;
+          if (frame) {
+            frame.inert = false;
+            $("save").disabled = false;
+          }
+        } finally {
+          $("pick").disabled = false;
+        }
+      }
+      $("save").onclick = async () => {
+        $("save").disabled = $("pick").disabled = true;
+        try {
+          if (!dirty) message("暂无待保存修改");
+          await frame.contentWindow.sparrowSave();
+        } catch (err) {
+          message(err.message);
+        } finally {
+          $("save").disabled = $("pick").disabled = false;
+        }
+      };
+      setInterval(() => {
+        if (current)
+          request("/ping").catch(() => message("请检查文档服务连接"));
+      }, 60000);
+      window.onpagehide = () => {
+        if (current) request("/close").catch(() => {});
+      };
+    </script>
+    <script src="/channel.js"></script>
+  </body>
+</html>

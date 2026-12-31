@@ -2,7 +2,7 @@ import type { WebContents } from "electron";
 declare function _getEditor(): { editor: any; ew: any };
 
 // Runs in the editor. Read the live model without moving the selection.
-function extract(kind: string) {
+export function extract(kind: string) {
   const { editor, ew } = _getEditor();
   const builder = ew.AscBuilder;
   let content = "";

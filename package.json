@@ -27,7 +27,7 @@
   "scripts": {
     "prepack": "node scripts/check-fonts.cjs",
     "test:fonts": "node tests/font-cache.cjs",
-    "build": "cargo build --release --manifest-path sidecar/Cargo.toml && cp sidecar/target/release/office-sidecar native/ && swiftc src/Print.swift -o native/office-print && tsc",
+    "build": "cargo build --release --manifest-path sidecar/Cargo.toml && cp sidecar/target/release/office-sidecar native/ && swiftc src/Print.swift -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker src/Print-Info.plist -o native/office-print && tsc",
     "start": "electron demo.cjs",
     "test:close": "electron tests/close.cjs",
     "test:formats": "electron tests/formats.cjs",
@@ -38,7 +38,10 @@
     "test:contracts": "electron tests/contracts.cjs",
     "test:studio": "electron tests/studio.cjs",
     "test:designer": "electron tests/designer.cjs",
-    "test:native-controls": "electron tests/native-controls.cjs"
+    "test:native-controls": "electron tests/native-controls.cjs",
+    "server": "node server/main.mjs",
+    "test:server": "node --test tests/web-server.mjs",
+    "package:server": "node scripts/package-server.mjs"
   },
   "peerDependencies": {
     "electron": ">=40"

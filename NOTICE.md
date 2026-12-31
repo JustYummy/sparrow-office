@@ -25,3 +25,11 @@ Local modification 2026-12-27. Silent conversion UI, guarded document close and 
 2026-12-27. Added Markdown editor, PDF loading/saving, PDFKit extraction, and extension filters. tests/fixtures/pages.pdf is pdf-five-pages-table.pdf from Euro-Office Lite tests/fixtures (see upstream notices). Markdown vendor licenses are kept in engine/markdown/vendor.
 
 Bundled fonts and copyright notices are listed in native/Resources/licenses/fonts.txt. The included OFL texts apply to these fonts. Sparrow adds Noto Sans CJK SC and Noto Serif CJK SC, a local font index cache and fallback mappings.
+
+2026-12-31. Added independent Node.js local server, browser adapter and download-copy workflow. Original editor notices and licenses apply.
+
+2026-12-31. Added an optional document message channel for host-selected files, reading text, and confirming selection replacements. Web mode uses the shared editor model functions and the local font catalog.
+
+2026-12-31. Adapted the Sparrow Office Electron title bar for embedded documents, including host panel controls and print support.
+
+2026-12-31. Separated editor setup from the standalone title bar and added document actions and state notifications for embedded mode.

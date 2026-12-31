@@ -1,5 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.extract = extract;
 exports.documentText = documentText;
 // Runs in the editor. Read the live model without moving the selection.
 function extract(kind) {

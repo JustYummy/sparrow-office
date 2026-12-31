@@ -42,7 +42,7 @@ declare const _eoEditingCell: boolean;
 
 // Serialized as a fixed function in the isolated document window. Only JSON
 // arguments cross the boundary. Never evaluate a caller-supplied method name.
-function inEditor(
+export function inEditor(
   kind: Selection["kind"],
   action: Operation,
   expected?: string,

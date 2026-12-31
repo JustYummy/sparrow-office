@@ -33,3 +33,20 @@
 - 打开文档时并行准备字体和转换文件。索引保存在当前用户的 `userData/font-cache/catalog.json`，含本机字体路径，仅供本机使用。应用关闭后可以删除此文件，下次打开会重建。
 - 每次打开检查系统及用户字体目录、内置字体和 x2t 的文件状态。无变化时复用内存或磁盘索引。字体增删或更新后，由 x2t 重建完整索引，已打开的窗口需重新打开才能使用新字体。
 - 运行 `npm run test:fonts` 验证缓存及打包规则。使用 npm 打包时，prepack 依据 `scripts/fonts.json` 核对文件名和 SHA-256。更换字体时先核对许可和来源，再更新清单。第三方库的文档字体通过 `engine/.npmignore` 排除。直接复制源码目录制作安装包时也需要排除这些目录，另行检查最终产物。
+
+## 独立本机文档服务
+
+在 Apple Silicon Mac 使用 Node.js 22 运行 `npm run server`，浏览器打开终端中包含临时凭证的完整地址。服务只监听随机回环端口，无需 Electron 窗口。不要分享此地址或将端口转发到外网。本服务用于可信本地文件，不具备公网多租户隔离能力。使用 Ctrl+C 停止。
+
+编辑器页面一次处理一个文件，单文件上限 32 MB。保存会请求浏览器下载副本，确认下载完成后再关闭页面。转换目录随会话清理，崩溃或强制退出可能留下临时文件。未提供多人协同、打印及任意路径读写。桌面应用原有启动入口不变。
+
+- `npm run test:server` 检查本机认证、字体目录和 DOCX/XLSX 转换。
+- `npm run package:server -- 0.1.4` 生成独立 tgz 和包含 SHA-256 的 JSON。解压后运行 `node server/main.mjs`。打包使用仓库中的 dist/font-cache.js、引擎和 native 目录，变更后应先重新构建。
+- 当前构建产物供本地开发验证。对外发布前按上方分发检查清单核对对应源码、字体、原生依赖、商标及许可，并在发布页提供版本一致的源码和构建方法。
+
+
+### 文档协议 v1
+
+支持嵌入的首页添加 `?desktop=1`。宿主在 iframe 加载后向指定来源发送 `sparrow:document:1` 和一个 MessagePort，编辑器返回 `{ ready: true, hostToolbar: true }`。宿主只在收到就绪消息后发送一次 `{id,op:"open",file}`，其中 file 是用户选择的 File 对象。后续用 `{id,op:"read",scope:"selection"|"document"}` 读取文本。可替换的选区返回一次性 selectionId，用户确认后才发送 `{id,op:"replace",selectionId,text}`。编辑器对比选区快照后决定是否写入。请求响应为 `{id,value}` 或 `{id,error}`。另有 dirty 和 saving 状态通知。服务不需要 Desktop 登录信息。
+
+宿主绘制顶栏并控制侧栏。发送 `{id,op:"action",action}` 执行 save、print、undo、redo、search。编辑器通过 `{controls:{undo,redo,search,searching}}` 通知可用状态和搜索框开关。Markdown 支持 save、print、write、both、read。保存生成下载副本。
