@@ -119,7 +119,8 @@
         if (!res.ok) throw Error("处理失败，请检查文件格式、大小及服务状态");
         return res.json();
       }
-      function download(blob) {
+      async function download(blob) {
+        if (window.writeToHost) return window.writeToHost(blob);
         const link = document.createElement("a");
         link.href = URL.createObjectURL(blob);
         link.download = current.name;
@@ -160,7 +161,7 @@
           case "save_changes":
             return "no-session";
           case "save_markdown":
-            download(new Blob([args.text]));
+            await download(new Blob([args.text]));
             return "ok";
           case "save_file":
           case "save_pdf": {
@@ -169,7 +170,7 @@
               JSON.stringify({ cmd, args }),
             );
             if (current.id !== id) throw Error("文档已切换");
-            download(
+            await download(
               new Blob([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))]),
             );
             return "ok";

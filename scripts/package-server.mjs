@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 process.chdir(fileURLToPath(new URL("../", import.meta.url)));
 if (process.platform !== "darwin" || process.arch !== "arm64")
   throw Error("仅支持 macOS arm64");
-const version = process.argv[2] || "0.1.7";
+const version = process.argv[2] || "0.1.8";
 if (!/^\d+\.\d+\.\d+$/.test(version)) throw Error("版本号格式错误");
 const file = "sparrow-office-server-" + version + "-darwin-arm64.tgz";
 execFileSync(

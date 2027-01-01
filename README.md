@@ -49,4 +49,4 @@
 
 支持嵌入的首页添加 `?desktop=1`。宿主在 iframe 加载后向指定来源发送 `sparrow:document:1` 和一个 MessagePort，编辑器返回 `{ ready: true, hostToolbar: true }`。宿主只在收到就绪消息后发送一次 `{id,op:"open",file}`，其中 file 是用户选择的 File 对象。后续用 `{id,op:"read",scope:"selection"|"document"}` 读取文本。可替换的选区返回一次性 selectionId，用户确认后才发送 `{id,op:"replace",selectionId,text}`。编辑器对比选区快照后决定是否写入。请求响应为 `{id,value}` 或 `{id,error}`。另有 dirty 和 saving 状态通知。服务不需要 Desktop 登录信息。
 
-宿主绘制顶栏并控制侧栏。发送 `{id,op:"action",action}` 执行 save、print、undo、redo、search。编辑器通过 `{controls:{undo,redo,search,searching}}` 通知可用状态和搜索框开关。Markdown 支持 save、print、write、both、read。保存生成下载副本。
+宿主绘制顶栏并控制侧栏。发送 `{id,op:"action",action}` 执行 save、print、undo、redo、search。编辑器通过 `{controls:{undo,redo,search,searching}}` 通知可用状态和搜索框开关。Markdown 支持 save、print、write、both、read。从 0.1.8 起，支持 hostSave 的宿主在 open 时传 hostSave:true，使用 {id,op:"save",saveAs} 请求保存。收到 {write:id,blob} 后由宿主写入，并回复 {id,op:"written",error?}。独立网页仍下载副本。

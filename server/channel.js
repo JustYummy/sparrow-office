@@ -5,7 +5,39 @@ if (embedded) {
   let port,
     opened = false,
     selection;
-  let execute;
+  let execute, snapshot, transaction, acknowledgement;
+  async function saveToHost(id, saveAs) {
+    if (transaction) throw Error("正在保存");
+    transaction = { id, written: false };
+    try {
+      await execute("save");
+      // An unchanged editor can skip serialization. Save As still needs a copy.
+      if (!transaction.written && dirty) throw Error("编辑器未返回修改内容");
+      if (!transaction.written && saveAs) await window.writeToHost(snapshot);
+    } finally {
+      transaction = undefined;
+    }
+  }
+  async function writeToHost(blob) {
+    if (!transaction || acknowledgement || transaction.written)
+      throw Error("请使用桌面顶栏保存");
+    const request = transaction;
+    request.written = true;
+    await new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => {
+        acknowledgement = undefined;
+        reject(Error("桌面保存超时"));
+      }, 420000);
+      acknowledgement = (error) => {
+        clearTimeout(timeout);
+        acknowledgement = undefined;
+        if (error) reject(Error(error));
+        else resolve();
+      };
+      port.postMessage({ write: request.id, blob });
+    });
+    snapshot = blob;
+  }
   window.bindEditor = (w, md) => {
     if (md) {
       const doc = w.document;
@@ -154,7 +186,16 @@ if (embedded) {
         let value;
         if (op === "open" && !opened && data.file instanceof File) {
           opened = true;
+          if (data.hostSave === true) {
+            snapshot = data.file;
+            window.writeToHost = writeToHost;
+          }
           await loadDocument(data.file);
+        } else if (op === "written") {
+          if (transaction?.id === id) acknowledgement?.(data.error);
+          return;
+        } else if (op === "save" && execute && window.writeToHost) {
+          await saveToHost(id, data.saveAs);
         } else if (op === "action" && execute) await execute(data.action);
         else if (op === "read") value = await read(data.scope);
         else if (op === "replace") await replace(data);
@@ -164,6 +205,6 @@ if (embedded) {
         port.postMessage({ id, error: e.message || "文档操作失败" });
       }
     };
-    port.postMessage({ ready: true, hostToolbar: true });
+    port.postMessage({ ready: true, hostToolbar: true, hostSave: true });
   });
 }
